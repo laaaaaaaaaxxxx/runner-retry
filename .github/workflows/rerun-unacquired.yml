@@ -1,0 +1,26 @@
+name: rerun-unacquired
+
+# 调用方仓库里，每个「工作流 + 分支」最新的那次运行，若因为没分到托管机器失败，就原样重跑它失败的任务。
+on:
+  workflow_call: {}
+
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          runs=$(gh run list -L 100 --json databaseId,workflowDatabaseId,headBranch,status,conclusion \
+            --jq 'group_by([.workflowDatabaseId, .headBranch]) | map(max_by(.databaseId))
+                  | .[] | select(.status == "completed" and .conclusion == "failure") | .databaseId')
+          for run in $runs; do
+            for job in $(gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq '.jobs[].id'); do
+              if gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q 'not acquired by Runner'; then
+                gh run rerun "$run" --failed
+                echo "run $run not acquired, re-ran its failed jobs"
+                break
+              fi
+            done
+          done
