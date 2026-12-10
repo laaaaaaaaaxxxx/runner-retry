@@ -1,6 +1,6 @@
 name: rerun-unacquired
 
-# 调用方仓库里，每个「工作流 + 分支」最新的那次运行，若因为没分到托管机器失败，就原样重跑它失败的任务。
+# 守着触发它的那次运行：没分到托管机器就原样重跑它失败的任务，分到过机器、跑完就退出。
 on:
   workflow_call: {}
 
@@ -10,17 +10,14 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
     steps:
       - run: |
-          runs=$(gh run list -L 100 --json databaseId,workflowDatabaseId,headBranch,status,conclusion \
-            --jq 'group_by([.workflowDatabaseId, .headBranch]) | map(max_by(.databaseId))
-                  | .[] | select(.status == "completed" and .conclusion == "failure") | .databaseId')
-          for run in $runs; do
-            for job in $(gh api "repos/$GH_REPO/actions/runs/$run/jobs" --jq '.jobs[].id'); do
-              if gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q 'not acquired by Runner'; then
-                gh run rerun "$run" --failed
-                echo "run $run not acquired, re-ran its failed jobs"
-                break
-              fi
-            done
+          while sleep 120; do
+            [ "$(gh run view "$RUN_ID" --json status --jq .status)" = completed ] || continue
+            messages=$(for job in $(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[].id'); do
+              gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message'
+            done)
+            grep -q 'not acquired by Runner' <<<"$messages" || exit 0
+            gh run rerun "$RUN_ID" --failed
           done
