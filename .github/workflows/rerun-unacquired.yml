@@ -1,6 +1,6 @@
 name: rerun-unacquired
 
-# 守着触发它的那次运行：没分到托管机器就原样重跑它失败的任务，分到过机器、跑完就退出。
+# 守着触发它的那次运行：没分到托管机器就原样重跑它失败的任务，全部分到机器就退出。
 on:
   workflow_call: {}
 
@@ -14,6 +14,7 @@ jobs:
     steps:
       - run: |
           while sleep 120; do
+            [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --jq 'all(.jobs[]; (.runner_name // "") != "")')" = true ] && exit 0
             [ "$(gh run view "$RUN_ID" --json status --jq .status)" = completed ] || continue
             messages=$(for job in $(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[].id'); do
               gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message'
