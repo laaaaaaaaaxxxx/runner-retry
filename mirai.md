@@ -21,7 +21,7 @@ retry:仓库
 
 retry:接入
 - What:
-  - agent: Warp fork `oss-custom`，见 warp 仓库的 `mirai.md` `commit:接入 runner-retry`；Codex fork `custom`，见 codex 仓库的 `mirai.md` `commit:接入 runner-retry`。
+  - agent: Warp fork `master`，见 warp 仓库的 `mirai.md` `commit:接入 runner-retry`；Codex fork `main`，见 codex 仓库的 `AGENTS.md` `commit:接入 runner-retry`。
 - How:
   - agent: 在该仓库默认分支加 `.github/workflows/rerun-unacquired.yml`：`workflow_run` 的 `workflows` 写要守的构建名、`types` 写 `requested`，权限 `actions: write`、`checks: read`，`uses: laaaaaaaaaxxxx/runner-retry/.github/workflows/rerun-unacquired.yml@main`
 - Rules:
